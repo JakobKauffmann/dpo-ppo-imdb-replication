@@ -1,0 +1,7 @@
+torch>=2.4
+transformers>=4.57,<5.40
+datasets>=3.0
+numpy>=1.26
+matplotlib>=3.8
+pyyaml>=6.0
+pytest>=8.0

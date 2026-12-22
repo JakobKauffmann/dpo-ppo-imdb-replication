@@ -1,0 +1,18 @@
+# The paper's scale. "paper" marks values taken from the paper; the rest are my choices
+# because the paper does not state them.
+model: gpt2-large                                     # paper
+reward_model: siebert/sentiment-roberta-large-english # paper
+completion: 48
+eval_prompts: 1024
+eval_batch: 128
+best_of_n: [1, 2, 4, 8, 16]
+sft: {block: 64, limit: 50000, batch: 64, lr: 2.0e-5, epochs: 1}   # paper: subset, 1 epoch
+prefs: {prompts: 25000, per_prompt: 4, batch: 64}                  # paper
+rm: {lr: 1.0e-5, batch: 16, epochs: 3}                             # paper: 3 epochs, best val
+# paper: RMSprop, lr 1e-6, 150 warmup steps, batch 64 (11 prompts x 6 pairs = 66)
+dpo: {sweep: [0.05, 0.1, 1, 5], lr: 1.0e-6, batch: 11, steps: 2000, warmup: 150, eval_every: 200}
+# paper: target KL values and 1024 samples per step
+ppo: {sweep: [3, 6, 9, 12], lr: 3.0e-6, critic_lr: 1.0e-5, rollout: 1024, minibatch: 64, epochs: 2, steps: 150, warmup: 20, eval_every: 15}
+ppo_gt: {sweep: [3, 6, 9, 12], lr: 3.0e-6, critic_lr: 1.0e-5, rollout: 1024, minibatch: 64, epochs: 2, steps: 150, warmup: 20, eval_every: 15}
+unlikelihood: {sweep: [0.05, 0.1, 0.5, 1], lr: 1.0e-6, batch: 11, steps: 1000, warmup: 150, eval_every: 200}
+preferred_ft: {sweep: [0, 1], lr: 1.0e-6, batch: 11, steps: 2000, warmup: 150, eval_every: 500}

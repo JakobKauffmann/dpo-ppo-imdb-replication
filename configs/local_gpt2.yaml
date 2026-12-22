@@ -1,0 +1,15 @@
+# A small run that fits a 16 GB laptop: GPT-2 124M, shorter text, fewer prompts,
+# two settings per method, and larger learning rates to make up for fewer steps.
+model: gpt2
+reward_model: siebert/sentiment-roberta-large-english
+completion: 24
+eval_prompts: 256
+eval_batch: 64
+best_of_n: [1, 2, 4, 8, 16]
+sft: {block: 32, limit: 12000, batch: 32, lr: 5.0e-5, epochs: 1}
+prefs: {prompts: 1500, per_prompt: 4, batch: 32}
+rm: {lr: 2.0e-5, batch: 8, epochs: 3}
+dpo: {sweep: [0.1, 1], lr: 5.0e-6, batch: 11, steps: 300, warmup: 30, eval_every: 50}
+ppo: {sweep: [3, 9], lr: 1.0e-5, critic_lr: 3.0e-5, rollout: 128, minibatch: 32, epochs: 2, steps: 40, warmup: 10, eval_every: 10}
+ppo_gt: {sweep: [3, 9], lr: 1.0e-5, critic_lr: 3.0e-5, rollout: 128, minibatch: 32, epochs: 2, steps: 40, warmup: 10, eval_every: 10}
+preferred_ft: {sweep: [0], lr: 5.0e-6, batch: 11, steps: 300, warmup: 30, eval_every: 100}

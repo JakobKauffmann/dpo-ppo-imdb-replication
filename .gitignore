@@ -1,0 +1,13 @@
+runs/
+*.pt
+*.safetensors
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+.env
+.DS_Store
+RESUME_NOTES.md
+local*.log
