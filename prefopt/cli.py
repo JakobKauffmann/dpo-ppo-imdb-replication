@@ -6,8 +6,11 @@
 
 import argparse
 import json
+import os
 import time
 from pathlib import Path
+
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")  # before torch loads
 
 import torch
 import yaml
@@ -169,7 +172,7 @@ class Run:
                 score = self.reward
             train.train_ppo(policy, self.ref, self.scalar(self.out / "sft"), score, prefs["prompts"], prefs["mask"],
                             T, target_kl=value, critic_lr=c["critic_lr"], rollout=c["rollout"],
-                            minibatch=c["minibatch"], epochs=c["epochs"], **common)
+                            minibatch=c["minibatch"], epochs=c["epochs"], micro=c.get("micro"), **common)
         else:
             seed = value if method == "preferred_ft" else 0
             train.train_offline(policy, prefs, method, value, batch=c["batch"], seed=seed, **common)

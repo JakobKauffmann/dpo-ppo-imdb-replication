@@ -15,8 +15,8 @@ penalty, and DPO.
 ## Status and results
 
 **Only the small local run is done.** It uses GPT-2 small (124M) on a 16 GB M2 laptop. The run at the
-paper's scale, GPT-2-large on a Colab A100, has not been done yet, so this repo does not yet
-confirm or contradict the paper's result.
+paper's scale, GPT-2-large on a Colab A100, is in progress. Its PPO stages are not finished, so this
+repo does not yet confirm or contradict the paper's result.
 
 ![Reward against KL for the local run](results/local_gpt2/frontier.png)
 

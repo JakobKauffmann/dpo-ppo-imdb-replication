@@ -19,7 +19,8 @@ def evaluate(policy, ref, reward_fn, prompts, mask, T, batch=64, seed=1234):
         p, m = prompts[i:i + batch].to(device), mask[i:i + batch].to(device)
         c = sample(policy, p, m, T, gen)
         rewards.append(reward_fn(p, m, c).cpu())
-        kls.append(sequence_kl(policy, ref, p, m, c).cpu())
+        # Full distributions over the vocabulary are large, so measure KL in small chunks.
+        kls += [sequence_kl(policy, ref, *x).cpu() for x in zip(p.split(32), m.split(32), c.split(32))]
         comps.append(c.cpu())
     policy.train(was_training)
     r, k = torch.cat(rewards), torch.cat(kls)

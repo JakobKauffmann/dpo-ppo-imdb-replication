@@ -9,7 +9,7 @@ from transformers import GPT2Config, GPT2LMHeadModel, GPT2Model
 from prefopt import train
 from prefopt.data import make_prompts, sft_blocks
 from prefopt.evaluate import best_of_n, best_of_n_kl, evaluate
-from prefopt.modeling import ScalarModel, disable_dropout, sample, sequence_kl, token_logps
+from prefopt.modeling import ScalarModel, disable_dropout, draw, sample, sequence_kl, token_logps
 
 V, T = 40, 6
 
@@ -116,3 +116,25 @@ def test_ppo_raises_reward(lm, prompts):
                     minibatch=32, epochs=2, steps=25, warmup=2, eval_every=25, on_eval=lambda *_: None,
                     log=lambda *_: None)
     assert evaluate(lm, ref, reward, *prompts, T)[0]["reward"] > before + 0.1
+
+
+def test_draw_matches_the_distribution():
+    probs = torch.tensor([[0.5, 0.0, 0.3, 0.2]]).repeat(40000, 1)
+    ids = draw(probs, torch.Generator().manual_seed(0))
+    freq = torch.bincount(ids.squeeze(1), minlength=4) / len(ids)
+    assert ids.shape == (40000, 1) and freq[1] == 0
+    assert torch.allclose(freq, probs[0], atol=0.01)
+
+
+def test_ppo_micro_batches_give_the_same_update(lm, prompts):
+    ref, out = train.freeze(train.clone(lm)), []
+    base = disable_dropout(ScalarModel(GPT2Model(cfg())))
+    for micro in (None, 8):
+        policy, critic = train.clone(lm), train.clone(base)
+        train.train_ppo(policy, ref, critic, reward, *prompts, T, target_kl=3.0, lr=1e-3, critic_lr=1e-3, rollout=64,
+                        minibatch=32, epochs=1, steps=2, warmup=1, eval_every=9, on_eval=lambda *_: None,
+                        micro=micro, log=lambda *_: None)
+        out.append(torch.cat([p.detach().flatten() for m in (policy, critic) for p in m.parameters()]))
+    start = torch.cat([p.detach().flatten() for m in (lm, base) for p in m.parameters()])
+    assert (out[0] - start).abs().max() > 1e-4
+    assert torch.allclose(out[0], out[1], atol=1e-4)

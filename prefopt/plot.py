@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 import matplotlib
+import yaml
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -27,6 +28,16 @@ def load(run):
             if f.with_suffix(".done").exists() for line in f.read_text().splitlines()]
     base = results / "base.json"
     return rows, json.loads(base.read_text()) if base.exists() else None
+
+
+def unfinished(run):
+    """Sweep settings in the run's config that have no completed result."""
+    path = Path(run) / "config.yaml"
+    if not path.exists():
+        return []
+    cfg = yaml.safe_load(path.read_text())
+    tags = [f"{m}_{v}" for m in STYLE if m in cfg for v in cfg[m]["sweep"]]
+    return [t for t in tags if not (Path(run) / "results" / f"{t}.done").exists()]
 
 
 def final_rows(rows):
@@ -110,6 +121,8 @@ def main():
     (out / "table.md").write_text(table(rows, base))
     (out / "evals.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     print(table(rows, base))
+    if missing := unfinished(a.run):
+        print("NOT FINISHED, missing above:", ", ".join(missing))
 
 
 if __name__ == "__main__":

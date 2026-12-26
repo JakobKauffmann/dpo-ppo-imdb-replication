@@ -15,14 +15,20 @@ from .losses import (AdaptiveKL, dpo_loss, gae, pair_indices, ppo_policy_loss,
 from .modeling import autocast, release_cache, sample, token_logps
 
 
-def _step(loss, model, opt, lr, step, warmup, clip=1.0):
-    """Backward, clip, and update with linear warmup from 0 to lr."""
+def _step(losses, model, opt, lr, step, warmup, clip=1.0):
+    """Backward, clip, and update with linear warmup from 0 to lr.
+
+    losses is one loss, or an iterable of partial losses that add up to it. A generator
+    builds and frees one graph at a time, which is gradient accumulation.
+    """
     for g in opt.param_groups:
         g["lr"] = lr * min(1.0, (step + 1) / max(1, warmup))
     opt.zero_grad(set_to_none=True)
-    loss.backward()
+    for loss in [losses] if torch.is_tensor(losses) else losses:
+        loss.backward()
     torch.nn.utils.clip_grad_norm_(model.parameters(), clip)
     opt.step()
+    opt.zero_grad(set_to_none=True)  # PPO alternates two models; do not hold both sets of gradients
     release_cache(next(model.parameters()).device)
 
 
@@ -174,11 +180,12 @@ class RunningNorm:
 
 def train_ppo(policy, ref, critic, score_fn, prompts, mask, T, target_kl, lr, critic_lr,
               rollout, minibatch, epochs, steps, warmup, eval_every, on_eval,
-              kl_init=0.1, kl_gain=0.5, lam=0.95, seed=0, log=print):
+              kl_init=0.1, kl_gain=0.5, lam=0.95, seed=0, micro=None, log=print):
     """PPO on: normalized score at the last token, minus a KL penalty at every token.
 
     score_fn(prompt, mask, comp) -> (B,) is either the learned reward model or the
     ground-truth classifier (PPO-GT). The KL coefficient tracks target_kl.
+    micro splits each minibatch to save memory. The gradients are the same.
     """
     device = next(policy.parameters()).device
     opt = _adamw(policy, lr, weight_decay=0.0)
@@ -189,17 +196,16 @@ def train_ppo(policy, ref, critic, score_fn, prompts, mask, T, target_kl, lr, cr
         # 1. Roll out the current policy.
         idx = torch.randint(len(prompts), (rollout,), generator=gen)
         P, M = prompts[idx].to(device), mask[idx].to(device)
-        C, old, refs, vals, raw = [], [], [], [], []
+        old, refs, vals, raw = [], [], [], []
         with torch.no_grad():
-            for i in range(0, rollout, minibatch):
-                p, m = P[i:i + minibatch], M[i:i + minibatch]
-                c = sample(policy, p, m, T, gen)
-                C.append(c)
+            C = torch.cat([sample(policy, p, m, T, gen)
+                           for p, m in zip(P.split(4 * minibatch), M.split(4 * minibatch))])
+            for p, m, c in zip(P.split(minibatch), M.split(minibatch), C.split(minibatch)):
                 old.append(token_logps(policy, p, m, c))
                 refs.append(token_logps(ref, p, m, c))
                 vals.append(critic.values(p, m, c))
                 raw.append(score_fn(p, m, c))
-        C, old, refs, vals, raw = map(torch.cat, (C, old, refs, vals, raw))
+        old, refs, vals, raw = map(torch.cat, (old, refs, vals, raw))
         log_ratio = old - refs
 
         # 2. Rewards, advantages, returns.
@@ -211,19 +217,30 @@ def train_ppo(policy, ref, critic, score_fn, prompts, mask, T, target_kl, lr, cr
         # 3. Several passes of clipped updates over the same rollout.
         for _ in range(epochs):
             for b in torch.randperm(rollout, generator=gen).split(minibatch):
-                b = b.to(device)
-                loss, clipped = ppo_policy_loss(token_logps(policy, P[b], M[b], C[b]), old[b], adv[b])
-                _step(loss, policy, opt, lr, updates, warmup)
-                vloss = ppo_value_loss(critic.values(P[b], M[b], C[b]), vals[b], returns[b])
-                _step(vloss, critic, copt, critic_lr, updates, warmup)
+                parts, stats = b.to(device).split(micro or minibatch), {"clipped": 0.0, "vloss": 0.0}
+
+                def policy_losses():
+                    for j in parts:
+                        loss, clipped = ppo_policy_loss(token_logps(policy, P[j], M[j], C[j]), old[j], adv[j])
+                        stats["clipped"] += clipped.item() * len(j) / len(b)
+                        yield loss * len(j) / len(b)
+
+                def value_losses():
+                    for j in parts:
+                        loss = ppo_value_loss(critic.values(P[j], M[j], C[j]), vals[j], returns[j])
+                        stats["vloss"] += loss.item() * len(j) / len(b)
+                        yield loss * len(j) / len(b)
+
+                _step(policy_losses(), policy, opt, lr, updates, warmup)
+                _step(value_losses(), critic, copt, critic_lr, updates, warmup)
                 updates += 1
 
         # 4. Move the KL coefficient toward the target.
         kl = log_ratio.sum(1).mean().item()
         coef = ctl.update(kl)
-        if step % 10 == 0:
+        if step < 3 or step % 10 == 0:
             log(f"ppo step {step} score {raw.mean().item():.3f} kl {kl:.2f} coef {coef:.4f} "
-                f"vloss {vloss.item():.3f} clipped {clipped.item():.2f}")
+                f"vloss {stats['vloss']:.3f} clipped {stats['clipped']:.2f} [{(time.time() - t0) / 60:.1f} min]")
         if (step + 1) % eval_every == 0 or step + 1 == steps:
             on_eval(step + 1, {"rollout_kl": kl, "kl_coef": coef, "rollout_score": raw.mean().item(),
                                "train_seconds": time.time() - t0})

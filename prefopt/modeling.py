@@ -74,6 +74,20 @@ def token_logps(model, prompt, mask, comp):
     return logits.gather(-1, comp.unsqueeze(-1)).squeeze(-1) - logits.logsumexp(-1)
 
 
+def draw(probs, generator=None):
+    """One token per row by inverting the CDF, (B, V) -> (B, 1).
+
+    Only the uniform numbers come from the CPU, so a seed gives the same stream on every
+    backend. torch.multinomial on the CPU draws one number per vocabulary entry instead,
+    which took most of the evaluation time.
+    """
+    if probs.device.type != "mps":  # MPS has no fp64
+        probs = probs.double()
+    u = torch.rand(len(probs), 1, generator=generator, dtype=torch.float64).to(probs.dtype).to(probs.device)
+    cdf = probs.cumsum(-1)
+    return torch.searchsorted(cdf, u * cdf[:, -1:], right=True).clamp(max=probs.shape[-1] - 1)
+
+
 @torch.no_grad()
 def sample(model, prompt, mask, T, generator=None):
     """Ancestral sampling at temperature 1 with a key-value cache.
@@ -89,8 +103,7 @@ def sample(model, prompt, mask, T, generator=None):
                       past_key_values=past, use_cache=True, logits_to_keep=1)
         past = r.past_key_values
         probs = r.logits[:, -1].float().softmax(-1)
-        # Draw on the CPU so one seed gives the same stream type on every backend.
-        ids = torch.multinomial(probs.cpu(), 1, generator=generator).to(prompt.device)
+        ids = draw(probs, generator)
         out.append(ids)
         full = torch.cat([full, torch.ones_like(ids)], dim=1)
         pos = pos[:, -1:] + 1

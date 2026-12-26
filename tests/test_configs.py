@@ -20,7 +20,9 @@ def test_config(path):
     assert set(c["rm"]) == {"lr", "batch", "epochs"}
     for name, keys in dict(dpo=OFFLINE, unlikelihood=OFFLINE, preferred_ft=OFFLINE, ppo=PPO, ppo_gt=PPO).items():
         if name in c:
-            assert set(c[name]) == keys
+            assert set(c[name]) - {"micro"} == keys
+            if "micro" in c[name]:
+                assert c[name]["minibatch"] % c[name]["micro"] == 0
             assert isinstance(c[name]["lr"], float)
     assert all(max(c["best_of_n"]) % n == 0 for n in c["best_of_n"])
     assert c["prefs"]["prompts"] <= 25000
