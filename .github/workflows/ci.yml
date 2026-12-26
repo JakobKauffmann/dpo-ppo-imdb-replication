@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [test_losses.py, test_pipeline.py]
+        suite: [test_losses.py, test_pipeline.py, test_configs.py]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -19,5 +19,5 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install "transformers>=4.57,<5.40" numpy pytest
+      - run: pip install "transformers>=4.57,<5.40" numpy pytest pyyaml
       - run: python -m pytest tests/${{ matrix.suite }} -v

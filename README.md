@@ -92,8 +92,9 @@ python -m prefopt.cli all --config configs/local_gpt2.yaml --out runs/local
 python -m prefopt.plot --run runs/local --out results/local_gpt2
 ```
 
-The GPT-2-large configuration is `configs/a100_gpt2_large.yaml`. The Colab notebook runs it
-stage by stage and saves to Google Drive. Finished stages are skipped when it is rerun.
+The GPT-2-large configuration is `configs/a100_gpt2_large.yaml`. There are smaller ones for an L4
+(`l4_gpt2_medium.yaml`) and a T4 (`t4_gpt2.yaml`). The Colab notebook picks one from the GPU it is
+given, runs it stage by stage, and saves to Google Drive. Finished stages are skipped when it is rerun.
 
 ## Differences from the paper
 

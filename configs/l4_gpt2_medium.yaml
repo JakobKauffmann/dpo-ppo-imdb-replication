@@ -1,0 +1,16 @@
+# For a 24 GB L4. GPT-2-large PPO does not fit there: policy and critic with Adam states,
+# the reference, and the reward model need about 32 GB before activations.
+# Same data and DPO settings as the paper. Smaller model, PPO rollouts, and PPO-GT sweep.
+model: gpt2-medium
+reward_model: siebert/sentiment-roberta-large-english # paper
+completion: 48
+eval_prompts: 1024
+eval_batch: 64
+best_of_n: [1, 2, 4, 8, 16]
+sft: {block: 64, limit: 50000, batch: 64, lr: 2.0e-5, epochs: 1}
+prefs: {prompts: 25000, per_prompt: 4, batch: 32}     # paper
+rm: {lr: 1.0e-5, batch: 16, epochs: 3}                # paper: 3 epochs, best val
+dpo: {sweep: [0.05, 0.1, 1, 5], lr: 1.0e-6, batch: 11, steps: 2000, warmup: 150, eval_every: 200} # paper sweep
+ppo: {sweep: [3, 6, 9, 12], lr: 3.0e-6, critic_lr: 1.0e-5, rollout: 512, minibatch: 32, epochs: 2, steps: 100, warmup: 20, eval_every: 10} # paper sweep
+ppo_gt: {sweep: [3, 9], lr: 3.0e-6, critic_lr: 1.0e-5, rollout: 512, minibatch: 32, epochs: 2, steps: 100, warmup: 20, eval_every: 10}
+preferred_ft: {sweep: [0], lr: 1.0e-6, batch: 11, steps: 2000, warmup: 150, eval_every: 500}

@@ -31,7 +31,7 @@ def release_cache(device):
 
 def autocast(device):
     """bf16 on CUDA cards that support it. Weights stay in fp32 for small learning rates."""
-    if device.type == "cuda" and torch.cuda.is_bf16_supported():
+    if device.type == "cuda" and torch.cuda.is_bf16_supported(including_emulation=False):
         return torch.autocast("cuda", dtype=torch.bfloat16)
     return contextlib.nullcontext()
 

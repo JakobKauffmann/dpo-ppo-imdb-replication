@@ -1,0 +1,15 @@
+# For a 16 GB T4, which has no native bf16 and so runs in fp32. GPT-2 small, with the paper's
+# sweeps and 1024 evaluation prompts, but fewer preference prompts and larger learning rates.
+model: gpt2
+reward_model: siebert/sentiment-roberta-large-english # paper
+completion: 48
+eval_prompts: 1024
+eval_batch: 64
+best_of_n: [1, 2, 4, 8, 16]
+sft: {block: 64, limit: 25000, batch: 32, lr: 5.0e-5, epochs: 1}
+prefs: {prompts: 8000, per_prompt: 4, batch: 32}
+rm: {lr: 2.0e-5, batch: 8, epochs: 3}
+dpo: {sweep: [0.05, 0.1, 1, 5], lr: 5.0e-6, batch: 11, steps: 700, warmup: 70, eval_every: 100}
+ppo: {sweep: [3, 6, 9, 12], lr: 1.0e-5, critic_lr: 3.0e-5, rollout: 256, minibatch: 32, epochs: 2, steps: 50, warmup: 10, eval_every: 10}
+ppo_gt: {sweep: [3, 9], lr: 1.0e-5, critic_lr: 3.0e-5, rollout: 256, minibatch: 32, epochs: 2, steps: 50, warmup: 10, eval_every: 10}
+preferred_ft: {sweep: [0], lr: 5.0e-6, batch: 11, steps: 700, warmup: 70, eval_every: 200}
