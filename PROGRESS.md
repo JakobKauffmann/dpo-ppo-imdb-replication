@@ -23,7 +23,13 @@
   and the PPO runs use different evaluation draws. The local SFT model scored 0.525 before and 0.496
   after, within the intervals.
 
+## 2026-12-27
+
+- PPO and PPO-GT finished on the A100 with the memory fix, about 105 minutes per setting. The
+  GPT-2-large run is complete.
+- PPO is ahead of DPO where both have results (best reward at KL <= 4: 0.962 against 0.924). The paper
+  reports the opposite. See the README for the caveats.
+
 ## Next
 
-- Rerun the notebook for `ppo` and `ppo_gt`, then add the GPT-2-large results to the README.
-- Repeat DPO and PPO over 3 seeds if compute allows.
+- Repeat DPO and PPO over 3 seeds, and add β between 0.1 and 1, to test whether the gap holds.

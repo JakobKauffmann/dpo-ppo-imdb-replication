@@ -40,7 +40,8 @@ checks the claim on a three-action bandit: minimizing this loss lands on the clo
   log-ratios drown in noise.
 - **Reference log-probabilities are computed once.** The reference never changes, so DPO needs one
   forward pass per step, not two.
-- **The same prompts and sampling seed evaluate every policy.**
+- **The same prompts and sampling seed evaluate every policy.** One exception: in the GPT-2-large run
+  the sampler changed before the PPO stages, so their random draws differ from the DPO runs.
 
 ## Limits
 
@@ -48,8 +49,8 @@ checks the claim on a three-action bandit: minimizing this loss lands on the clo
   target. It says nothing about human preferences.
 - The confidence intervals cover evaluation prompts only. They do not cover variation between
   training seeds.
-- PPO has more settings to tune than DPO. A weak PPO result here is evidence about this
-  implementation and budget, not about PPO in general.
+- PPO has more settings to tune than DPO. Any gap between them here is evidence about
+  these implementations and budgets, not about the methods in general.
 
 ## References
 

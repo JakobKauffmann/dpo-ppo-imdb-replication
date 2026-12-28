@@ -59,7 +59,10 @@ def reward_at_kl(rows, budgets):
     return out
 
 
-def draw(rows, base, path, title):
+def draw(rows, base, path, title, max_kl=None):
+    """max_kl crops the KL axis. The figure says how many evaluations that leaves out."""
+    cut = [r for r in rows if max_kl and r["kl"] > max_kl]
+    rows = [r for r in rows if r not in cut]
     fig, ax = plt.subplots(figsize=(7.2, 4.6), dpi=200)
     for m, (label, color, marker) in STYLE.items():
         mine = [r for r in rows if r["method"] == m]
@@ -76,7 +79,11 @@ def draw(rows, base, path, title):
     ax.set_xlabel("KL(policy || SFT reference), nats per sequence", color="#666666")
     ax.set_ylabel("Mean true reward, p(positive)", color="#666666")
     ax.set_title(title, loc="left", fontsize=11, color="#191919")
-    ax.set_xlim(left=-0.3)
+    ax.set_xlim(left=-0.3, right=max_kl)
+    if cut:
+        counts = {STYLE[m][0]: sum(r["method"] == m for r in cut) for m in STYLE}
+        ax.text(0.99, 0.02, f"Not shown, KL above {max_kl:g}: " + ", ".join(f"{k} ({n})" for k, n in counts.items() if n),
+                transform=ax.transAxes, ha="right", fontsize=7, color="#666666")
     ax.grid(color="#e8e8e8", lw=0.6)
     ax.set_axisbelow(True)
     ax.spines[["top", "right"]].set_visible(False)
@@ -113,11 +120,12 @@ def main():
     ap.add_argument("--run", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--title", default="IMDb sentiment: true reward against KL from the reference")
+    ap.add_argument("--max-kl", type=float, help="crop the KL axis of the figure")
     a = ap.parse_args()
     rows, base = load(a.run)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    draw(rows, base, out / "frontier.png", a.title)
+    draw(rows, base, out / "frontier.png", a.title, a.max_kl)
     (out / "table.md").write_text(table(rows, base))
     (out / "evals.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     print(table(rows, base))
